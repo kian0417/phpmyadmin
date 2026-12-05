@@ -1,0 +1,45 @@
+name: "Fork verification for PR 20678 - Changed-line mutation tests"
+on:
+  push:
+    branches: ["fork-checks-20678-f4df8f03"]
+permissions:
+  contents: read
+jobs:
+  infection:
+    name: Infection
+    runs-on: ${{ matrix.operating-system }}
+    strategy:
+      matrix:
+        php-version:
+          - "8.2"
+        operating-system:
+          - ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          ref: f4df8f0349ca0b4ee273c6875a170a34599fb4ea
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gettext and generate translation files
+        run: |
+          sudo apt-get install -y gettext
+          ./bin/generate-mo --quiet
+
+      - name: Set up PHP ${{ matrix.php-version }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php-version }}
+          coverage: pcov
+          tools: infection:0.27.11
+
+      - name: Install Composer dependencies
+        uses: ramsey/composer-install@v4
+
+      - name: Run Infection for changed files only
+        env:
+          INFECTION_GIT_DIFF_BASE: 4fe680c9a349c206ca64ff6366c081b33a8bab95
+        run: |
+          infection --threads=max --git-diff-lines --git-diff-base="$INFECTION_GIT_DIFF_BASE" \
+            --logger-github --ignore-msi-with-no-mutations --only-covered --no-interaction --no-progress
